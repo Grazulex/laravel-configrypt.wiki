@@ -6,7 +6,16 @@ This guide covers the fundamental usage patterns of Laravel Configrypt for encry
 
 Laravel Configrypt provides **multiple ways** to access decrypted values, each suited for different migration strategies and use cases.
 
-### Option 1: Auto-Decryption (Recommended)
+### 🚨 Important: Configuration Files
+
+**For Laravel configuration files** (like `config/database.php`), you must use `configrypt_value()` due to Laravel's bootstrap order. See [Configuration Files Integration](Configuration-Files-Integration) for details.
+
+```php
+// config/database.php - MUST use configrypt_value()
+'password' => configrypt_value(env('DB_PASSWORD'), ''),
+```
+
+### Option 1: Auto-Decryption (Recommended for Application Code)
 
 Enable automatic decryption to make encrypted environment variables work seamlessly with Laravel's `env()` function:
 
@@ -48,7 +57,27 @@ $dbPassword = Str::decryptEnv('DB_PASSWORD');
 $apiKey = Str::decryptEnv('STRIPE_SECRET');
 ```
 
-### Option 4: Facades
+### Option 4: configrypt_value() for Configuration Files
+
+For Laravel configuration files, use `configrypt_value()` to handle the bootstrap order issue:
+
+```php
+// config/database.php
+'password' => configrypt_value(env('DB_PASSWORD'), ''),
+
+// config/services.php
+'stripe' => [
+    'secret' => configrypt_value(env('STRIPE_SECRET'), ''),
+],
+```
+
+**Why configrypt_value()?** Laravel loads config files before service providers register, so `configrypt_env()` isn't available yet. `configrypt_value()` creates a lazy-loaded value that decrypts only when accessed.
+
+👉 **Learn more:** [Configuration Files Integration](Configuration-Files-Integration)
+
+### Option 5: Facades
+
+### Option 5: Facades
 
 Use the facades for more control and additional functionality:
 
@@ -343,10 +372,11 @@ JWT_SECRET=ENC:encrypted-jwt-secret
 
 Now that you understand basic usage:
 
-1. [🔧 Explore advanced patterns](Advanced-Usage)
-2. [🛠️ Learn Artisan commands](Artisan-Commands)
-3. [🎓 Check out examples](Examples)
-4. [🔒 Review security guide](Security)
+1. [⚙️ Configuration Files Integration](Configuration-Files-Integration) - **Essential for Laravel config files**
+2. [🔧 Explore advanced patterns](Advanced-Usage)
+3. [🛠️ Learn Artisan commands](Artisan-Commands)
+4. [🎓 Check out examples](Examples)
+5. [🔒 Review security guide](Security)
 
 ---
 

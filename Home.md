@@ -40,6 +40,7 @@ Essential guides for mastering Laravel Configrypt
 ### 🎨 Specialized Guides
 Domain-specific documentation
 
+• [⚙️ Configuration Files Integration](Configuration-Files-Integration) - Using encrypted values in Laravel config files
 • [🔑 API Keys Management](API-Keys-Management) - Managing third-party API credentials
 • [🗄️ Database Configuration](Database-Configuration) - Encrypting database credentials
 • [🔄 Multi-Environment Setup](Multi-Environment-Setup) - Different keys per environment
@@ -93,6 +94,7 @@ Become a Laravel Configrypt expert
 ## 💡 Popular Use Cases
 
 ### 🔥 Most Common
+• Configuration files integration → [Configuration Files Integration](Configuration-Files-Integration)
 • Database credentials encryption → [Database Configuration](Database-Configuration)
 • API tokens and keys → [API Keys Management](API-Keys-Management)
 • Third-party service credentials → [Basic Usage](Basic-Usage)

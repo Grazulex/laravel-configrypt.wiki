@@ -13,6 +13,7 @@
 - [🔧 Advanced Usage](Advanced-Usage)
 
 ## 🎨 Examples & Guides
+- [⚙️ Configuration Files Integration](Configuration-Files-Integration)
 - [🗄️ Database Configuration](Database-Configuration)
 - [🔑 API Keys Management](API-Keys-Management)
 - [🔄 Multi-Environment Setup](Multi-Environment-Setup)

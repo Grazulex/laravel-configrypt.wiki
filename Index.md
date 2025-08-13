@@ -14,6 +14,7 @@
 ### 💡 Examples & Tutorials
 - **[Examples](Examples)** - Practical code examples and patterns
 - **[Basic Usage Examples](Basic-Usage)** - Simple encryption/decryption
+- **[Configuration Files Integration](Configuration-Files-Integration)** - Using encrypted values in Laravel config files
 - **[Database Configuration](Database-Configuration)** - Secure database credentials
 - **[API Keys Management](API-Keys-Management)** - Third-party service secrets
 
@@ -53,6 +54,7 @@
 
 | Scenario | Solution | Guide |
 |----------|----------|-------|
+| **Configuration Files** | `configrypt_value()` function | [Configuration Files Integration](Configuration-Files-Integration) |
 | **Basic Encryption** | Helper functions | [Basic Usage](Basic-Usage) |
 | **Database Secrets** | DB credential encryption | [Database Configuration](Database-Configuration) |
 | **API Keys** | Third-party service secrets | [API Keys Management](API-Keys-Management) |
@@ -104,6 +106,7 @@
 ### **Configuration**
 - [Package configuration](Configuration#configuration-options)
 - [Environment variables](Configuration#environment-variables)
+- [Configuration files integration](Configuration-Files-Integration#real-world-examples)
 - [Multi-environment setup](Multi-Environment-Setup#environment-configuration)
 
 ### **Security**
