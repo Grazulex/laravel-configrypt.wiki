@@ -101,8 +101,11 @@ Domain-specific implementations
 ### [🔐 Key Rotation](Key-Rotation)
 Best practices for rotating encryption keys
 ```bash
-# Step-by-step key rotation process
-php artisan configrypt:rotate-keys
+# Re-encrypt all .env values with a new key (backup + confirmation)
+php artisan configrypt:rotate-keys --new-key="$NEW_KEY"
+
+# Preview only
+php artisan configrypt:rotate-keys --new-key="$NEW_KEY" --dry-run
 ```
 
 ### [🧪 Testing Configurations](Testing-Examples)

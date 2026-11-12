@@ -503,16 +503,17 @@ for env in "${environments[@]}"; do
     echo "Rotating keys for $env environment..."
     
     # Generate new key
-    new_key=$(openssl rand -base64 32)
+    new_key=$(openssl rand -hex 16)
     
     # Get old key from secure storage
     old_key=$(vault kv get -field=key "secret/$env/configrypt")
     
-    # Re-encrypt all values with new key
+    # Re-encrypt all values of the environment file with the new key
     php artisan configrypt:rotate-keys \
-        --environment="$env" \
+        --file=".env.$env" \
         --old-key="$old_key" \
-        --new-key="$new_key"
+        --new-key="$new_key" \
+        --force
     
     # Update key in secure storage
     vault kv put "secret/$env/configrypt" key="$new_key"

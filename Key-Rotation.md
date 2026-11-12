@@ -15,6 +15,14 @@ Key rotation is a critical security practice that involves regularly changing en
 | **Migration Rotation** | Environment changes | Medium |
 | **Compliance Rotation** | Regulatory requirements | Low |
 
+For a single `.env` file, the built-in command is enough:
+
+```bash
+php artisan configrypt:rotate-keys --new-key="$NEW_KEY"
+```
+
+See [Artisan Commands](#artisan-commands) below for all options.
+
 ## Key Rotation Strategies
 
 ### 1. Blue-Green Key Rotation
@@ -643,62 +651,50 @@ class KeyRotationAuditor
 
 ## Artisan Commands
 
-### Key Rotation Commands
+### configrypt:rotate-keys
+
+The package ships a `configrypt:rotate-keys` command that re-encrypts every encrypted value of an environment file with a new key:
+
+```bash
+# 1. Preview the values that will be rotated
+php artisan configrypt:rotate-keys --new-key="$NEW_KEY" --dry-run
+
+# 2. Rotate (a backup of the file is created first)
+php artisan configrypt:rotate-keys --new-key="$NEW_KEY"
+
+# Rotate another file with an explicit old key, without prompting
+php artisan configrypt:rotate-keys \
+    --file=.env.production \
+    --old-key="$OLD_KEY" \
+    --new-key="$NEW_KEY" \
+    --force
+```
+
+| Option | Description |
+|--------|-------------|
+| `--old-key=` | Current key (defaults to the configured key) |
+| `--new-key=` | New key (a random 32-character key is generated and printed when omitted) |
+| `--file=` | Environment file to rotate (defaults to the application `.env`) |
+| `--dry-run` | List the values that would be rotated without writing anything |
+| `--no-backup` | Do not create a `.backup-YYYYmmddHHiiss` copy of the file |
+| `--force` | Skip the confirmation prompt |
+
+Behavior:
+
+- All values are decrypted before anything is written. If one value cannot be decrypted with the old key, the command fails and the file is left untouched.
+- A `CONFIGRYPT_KEY=` line in the file is updated to the new key. If there is none, update the key where the application reads it.
+- Clear the configuration cache afterwards (`php artisan config:clear`) and delete the backup once the rotation is validated.
+
+The same logic is available in PHP through `ConfigryptService::reEncrypt()`:
 
 ```php
-// app/Console/Commands/RotateKeysCommand.php
-class RotateKeysCommand extends Command
-{
-    protected $signature = 'configrypt:rotate-keys 
-                            {--environment= : Target environment}
-                            {--emergency : Emergency rotation mode}
-                            {--schedule= : Schedule rotation for future date}
-                            {--dry-run : Simulate rotation without making changes}';
-    
-    protected $description = 'Rotate encryption keys for specified environment';
-    
-    public function handle(): int
-    {
-        $environment = $this->option('environment') ?? config('app.env');
-        $isEmergency = $this->option('emergency');
-        $schedule = $this->option('schedule');
-        $isDryRun = $this->option('dry-run');
-        
-        if ($isDryRun) {
-            $this->info('🔍 DRY RUN MODE - No changes will be made');
-        }
-        
-        if ($isEmergency) {
-            return $this->handleEmergencyRotation($environment, $isDryRun);
-        }
-        
-        if ($schedule) {
-            return $this->handleScheduledRotation($environment, $schedule);
-        }
-        
-        return $this->handleImmediateRotation($environment, $isDryRun);
-    }
-    
-    private function handleEmergencyRotation(string $environment, bool $isDryRun): int
-    {
-        $this->error('🚨 EMERGENCY KEY ROTATION');
-        
-        if (!$this->confirm('This is an emergency rotation. Continue?', false)) {
-            $this->info('Operation cancelled.');
-            return 1;
-        }
-        
-        if ($isDryRun) {
-            $this->info('Would perform emergency rotation for: ' . $environment);
-            return 0;
-        }
-        
-        // Implement emergency rotation logic
-        $this->info('✅ Emergency rotation completed for: ' . $environment);
-        return 0;
-    }
-}
+$old = new ConfigryptService($oldKey);
+$new = new ConfigryptService($newKey);
+
+$rotated = $old->reEncrypt(env('DB_PASSWORD'), $new);
 ```
+
+The classes shown in the other sections of this page (blue-green, rolling, emergency, scheduled rotation) are application-level patterns you can build around this command; they are not part of the package.
 
 ## Best Practices
 

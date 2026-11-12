@@ -162,6 +162,32 @@ $decrypted = $service->decrypt('ENC:base64encodedvalue');
 // Returns: "my-secret"
 ```
 
+#### reEncrypt()
+
+Decrypt a value with the current service and encrypt it again with another service. Used for key rotation.
+
+```php
+public function reEncrypt(string $encryptedValue, ConfigryptService $target): string
+```
+
+**Parameters:**
+- `$encryptedValue` (string) - Value encrypted with the key of the current service
+- `$target` (ConfigryptService) - Service configured with the new key
+
+**Returns:**
+- `string` - The value encrypted with the target key, including the target prefix
+
+**Throws:**
+- `DecryptException` - If the value cannot be decrypted with the current key
+
+**Example:**
+```php
+$old = new ConfigryptService($oldKey);
+$new = new ConfigryptService($newKey);
+
+$rotated = $old->reEncrypt('ENC:base64encodedvalue', $new);
+```
+
 #### isEncrypted()
 
 Check if a value appears to be encrypted (has the prefix).
@@ -285,6 +311,7 @@ public function boot(): void
         $this->commands([
             EncryptCommand::class,
             DecryptCommand::class,
+            RotateKeysCommand::class,
         ]);
     }
 
@@ -323,6 +350,25 @@ php artisan configrypt:decrypt "ENC:value1" "ENC:value2"
 **Options:**
 - `--key=KEY` - Use specific decryption key
 - `--cipher=CIPHER` - Use specific cipher
+
+### configrypt:rotate-keys
+
+Re-encrypt every encrypted value of an environment file with a new key.
+
+```bash
+php artisan configrypt:rotate-keys --new-key="new-32-character-key-here......"
+php artisan configrypt:rotate-keys --file=.env.production --old-key="$OLD_KEY" --new-key="$NEW_KEY" --force
+```
+
+**Options:**
+- `--old-key=KEY` - Current key (defaults to the configured key)
+- `--new-key=KEY` - New key (a random 32-character key is generated when omitted)
+- `--file=PATH` - Environment file to rotate (defaults to the application `.env`)
+- `--dry-run` - List the values that would be rotated without writing anything
+- `--no-backup` - Do not create a `.backup-YYYYmmddHHiiss` copy of the file
+- `--force` - Skip the confirmation prompt
+
+See [Artisan Commands](Artisan-Commands#configryptrotate-keys) for details.
 
 ## Configuration
 

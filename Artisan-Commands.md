@@ -6,6 +6,7 @@ Laravel Configrypt provides powerful Artisan commands for encrypting and decrypt
 
 - [`configrypt:encrypt`](#configryptencrypt) - Encrypt values for use in .env files
 - [`configrypt:decrypt`](#configryptdecrypt) - Decrypt encrypted values
+- [`configrypt:rotate-keys`](#configryptrotate-keys) - Re-encrypt the values of a `.env` file with a new key
 
 ## configrypt:encrypt
 
@@ -294,6 +295,78 @@ grep "^.*=ENC:" .env | while IFS='=' read -r key value; do
 done
 ```
 
+## configrypt:rotate-keys
+
+Re-encrypt every encrypted value (`NAME=ENC:...`) of an environment file with a new key.
+
+### Syntax
+
+```bash
+php artisan configrypt:rotate-keys {--old-key=} {--new-key=} {--file=} {--dry-run} {--no-backup} {--force}
+```
+
+### Parameters
+
+- `--old-key` (optional) - The current key. Defaults to the configured key (`CONFIGRYPT_KEY`, falling back to `APP_KEY`)
+- `--new-key` (optional) - The new key. When omitted, a random 32-character key is generated and printed
+- `--file` (optional) - The environment file to rotate. Defaults to the application `.env` file
+- `--dry-run` (optional) - List the values that would be rotated without writing anything
+- `--no-backup` (optional) - Do not create a backup copy of the file
+- `--force` (optional) - Skip the confirmation prompt (required with `--no-interaction`)
+
+The configured prefix (`CONFIGRYPT_PREFIX`) and cipher (`CONFIGRYPT_CIPHER`) are used for both keys.
+
+### How It Works
+
+1. Every line holding an encrypted value is decrypted with the old key and encrypted again with the new key. `export NAME=...`, quoted values and inline `# comments` are supported; the rest of the file is kept as is.
+2. If **any** value cannot be decrypted with the old key, the command stops and the file is left untouched.
+3. A backup is written next to the file (`.env.backup-YYYYmmddHHiiss`) unless `--no-backup` is given.
+4. If the file contains a `CONFIGRYPT_KEY=` line, it is updated to the new key. Otherwise the command reminds you to update the key where the application reads it (secret manager, server environment, ...).
+
+### Basic Usage
+
+```bash
+# Preview what would be rotated
+php artisan configrypt:rotate-keys --new-key="your-new-32-character-key......" --dry-run
+
+# Rotate the application .env file (asks for confirmation)
+php artisan configrypt:rotate-keys --new-key="your-new-32-character-key......"
+
+# Let the command generate the new key
+php artisan configrypt:rotate-keys
+```
+
+**Output:**
+```
+2 encrypted value(s) found in /var/www/.env:
+  - DB_PASSWORD
+  - STRIPE_SECRET
+
+ Re-encrypt these values with the new key? (yes/no) [no]:
+ > yes
+
+Backup created: /var/www/.env.backup-20261111093000
+Rotated 2 value(s).
+CONFIGRYPT_KEY was updated in the environment file.
+Clear the configuration cache (php artisan config:clear) if it is cached.
+```
+
+### Rotating Another Environment File
+
+```bash
+php artisan configrypt:rotate-keys \
+    --file=.env.production \
+    --old-key="$OLD_PRODUCTION_KEY" \
+    --new-key="$NEW_PRODUCTION_KEY" \
+    --force
+```
+
+### After Rotation
+
+- Deploy the new key wherever `CONFIGRYPT_KEY` is read, otherwise decryption fails.
+- Run `php artisan config:clear` (or `config:cache` again) if the configuration is cached.
+- Delete the backup file once the rotation is validated: it holds values encrypted with the old key.
+
 ## Error Handling
 
 ### Common Errors and Solutions
@@ -330,6 +403,14 @@ php artisan configrypt:decrypt "ENC:value-encrypted-with-different-key"
 ```
 **Error:** The MAC is invalid  
 **Solution:** Use the correct encryption key that was used to encrypt the value
+
+#### Rotation With the Wrong Old Key
+
+```bash
+php artisan configrypt:rotate-keys --old-key="not-the-right-key" --new-key="$NEW_KEY"
+```
+**Error:** Unable to decrypt the following values with the current key: DB_PASSWORD  
+**Solution:** Pass the key that encrypted the values with `--old-key`. Nothing is written when this error occurs.
 
 ### Debugging Commands
 
