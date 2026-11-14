@@ -7,6 +7,7 @@ Laravel Configrypt provides powerful Artisan commands for encrypting and decrypt
 - [`configrypt:encrypt`](#configryptencrypt) - Encrypt values for use in .env files
 - [`configrypt:decrypt`](#configryptdecrypt) - Decrypt encrypted values
 - [`configrypt:rotate-keys`](#configryptrotate-keys) - Re-encrypt the values of a `.env` file with a new key
+- [`configrypt:check`](#configryptcheck) - Detect sensitive values left in plain text in a `.env` file
 
 ## configrypt:encrypt
 
@@ -314,7 +315,9 @@ php artisan configrypt:rotate-keys {--old-key=} {--new-key=} {--file=} {--dry-ru
 - `--no-backup` (optional) - Do not create a backup copy of the file
 - `--force` (optional) - Skip the confirmation prompt (required with `--no-interaction`)
 
-The configured prefix (`CONFIGRYPT_PREFIX`) and cipher (`CONFIGRYPT_CIPHER`) are used for both keys.
+The configured prefix (`CONFIGRYPT_PREFIX`) and cipher (`CONFIGRYPT_CIPHER`) are used for both keys. `CONFIGRYPT_PREVIOUS_KEYS` is not used by this command: values are decrypted with the old key only.
+
+To keep instances that have not been updated yet working during the rotation, add the old key to `CONFIGRYPT_PREVIOUS_KEYS` where the new key is deployed. See [Key Rotation](Key-Rotation#previous-keys-zero-downtime-rotation).
 
 ### How It Works
 
@@ -366,6 +369,81 @@ php artisan configrypt:rotate-keys \
 - Deploy the new key wherever `CONFIGRYPT_KEY` is read, otherwise decryption fails.
 - Run `php artisan config:clear` (or `config:cache` again) if the configuration is cached.
 - Delete the backup file once the rotation is validated: it holds values encrypted with the old key.
+
+## configrypt:check
+
+Detect sensitive values that are stored in plain text in an environment file. The command exits with code `1` when at least one is found and `0` otherwise, so it can be used in CI or as a pre-commit hook.
+
+### Syntax
+
+```bash
+php artisan configrypt:check {--file=} {--all} {--pattern=*} {--ignore=*}
+```
+
+### Parameters
+
+- `--file` (optional) - The environment file to check. Defaults to the application `.env` file
+- `--all` (optional) - Report every non-empty plain-text value, not only the sensitive ones
+- `--pattern` (optional, repeatable) - An extra variable name pattern to treat as sensitive, added to the configured ones (e.g. `--pattern="*_DSN"`)
+- `--ignore` (optional, repeatable) - A variable name or pattern to skip, added to the configured ones
+
+### How It Works
+
+1. Every variable of the file is read. `export NAME=...`, quoted values (including multi-line quoted values), inline `# comments` and CRLF line endings are supported. Commented-out lines are skipped.
+2. A variable is **sensitive** when its name matches one of the patterns of `configrypt.check.patterns` (or `--pattern`). Patterns are case-insensitive and use `*` as wildcard. The defaults are `*PASSWORD*`, `*PASSWD*`, `*_PASS`, `*SECRET*`, `*TOKEN*`, `*_KEY`, `*API_KEY*`, `*PRIVATE*` and `*CREDENTIAL*`.
+3. Variables matching `configrypt.check.ignore` (or `--ignore`) are never reported. By default `APP_KEY`, `CONFIGRYPT_KEY` and `CONFIGRYPT_PREVIOUS_KEYS` are ignored, since they hold the keys themselves.
+4. A sensitive value is reported when it does not start with the configured prefix (`CONFIGRYPT_PREFIX`, `ENC:` by default). Empty values, `null` and pure references to another variable (`${OTHER}`) are not reported.
+
+Only variable names and line numbers are printed, never the values, so the output is safe for CI logs. The command does not check that encrypted values can be decrypted.
+
+### Basic Usage
+
+```bash
+php artisan configrypt:check
+```
+
+**Output when plain-text values are found (exit code 1):**
+```
+2 plain-text sensitive value(s) found in /var/www/.env:
+  - DB_PASSWORD (line 12)
+  - STRIPE_SECRET (line 27)
+Encrypt them with: php artisan configrypt:encrypt "<value>"
+```
+
+**Output when everything is encrypted (exit code 0):**
+```
+No plain-text sensitive values found in /var/www/.env.
+```
+
+### Customizing the Checked Variables
+
+```bash
+# Also require *_DSN variables to be encrypted, skip a public key
+php artisan configrypt:check --pattern="*_DSN" --ignore=PUSHER_APP_KEY
+
+# Require every non-empty value to be encrypted
+php artisan configrypt:check --all --ignore="APP_*"
+```
+
+To share the rules across the team, set them in `config/configrypt.php` (see [Configuration](Configuration#plain-text-check)).
+
+### Pre-commit Hook
+
+```bash
+#!/bin/sh
+# .git/hooks/pre-commit
+php artisan configrypt:check --file=.env.production || {
+    echo "Encrypt the values listed above before committing."
+    exit 1
+}
+```
+
+### CI (GitHub Actions)
+
+```yaml
+- name: Check that secrets are encrypted
+  run: php artisan configrypt:check --file=.env.production
+```
 
 ## Error Handling
 

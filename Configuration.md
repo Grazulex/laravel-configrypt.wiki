@@ -32,6 +32,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Previous Encryption Keys
+    |--------------------------------------------------------------------------
+    |
+    | Keys that were used before a key rotation. They are only used to
+    | decrypt values: when the current key cannot decrypt a value, each
+    | previous key is tried in order. New values are always encrypted with
+    | the current key. Use a comma-separated list or an array of keys.
+    |
+    */
+
+    'previous_keys' => env('CONFIGRYPT_PREVIOUS_KEYS', ''),
+
+    /*
+    |--------------------------------------------------------------------------
     | Encryption Prefix
     |--------------------------------------------------------------------------
     |
@@ -70,6 +84,36 @@ return [
 
     'auto_decrypt' => env('CONFIGRYPT_AUTO_DECRYPT', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Plain-Text Check
+    |--------------------------------------------------------------------------
+    |
+    | Used by the configrypt:check command. Variables whose name matches one
+    | of the "patterns" (case-insensitive, "*" as wildcard) must hold an
+    | encrypted value. Variables listed in "ignore" are never reported.
+    |
+    */
+
+    'check' => [
+        'patterns' => [
+            '*PASSWORD*',
+            '*PASSWD*',
+            '*_PASS',
+            '*SECRET*',
+            '*TOKEN*',
+            '*_KEY',
+            '*API_KEY*',
+            '*PRIVATE*',
+            '*CREDENTIAL*',
+        ],
+        'ignore' => [
+            'APP_KEY',
+            'CONFIGRYPT_KEY',
+            'CONFIGRYPT_PREVIOUS_KEYS',
+        ],
+    ],
+
 ];
 ```
 
@@ -90,6 +134,21 @@ CONFIGRYPT_KEY=your-32-character-encryption-key
 # Generate a key
 php -r "echo base64_encode(random_bytes(32)) . PHP_EOL;"
 ```
+
+### Previous Encryption Keys
+
+**Environment Variable**: `CONFIGRYPT_PREVIOUS_KEYS`  
+**Default**: empty (no previous keys)  
+**Type**: Comma-separated string, or an array in the published config file
+
+Old keys that are still accepted for decryption after a key rotation. When `CONFIGRYPT_KEY` cannot decrypt a value, each previous key is tried in the listed order. Values are always encrypted with `CONFIGRYPT_KEY`.
+
+```env
+CONFIGRYPT_KEY=new-key-here
+CONFIGRYPT_PREVIOUS_KEYS=old-key-here,even-older-key-here
+```
+
+Remove the old keys once all values have been re-encrypted. See [Key Rotation](Key-Rotation#previous-keys-zero-downtime-rotation).
 
 ### Encryption Prefix
 
@@ -155,6 +214,22 @@ CONFIGRYPT_AUTO_DECRYPT=false
 2. **Environment Update**: Updates `$_ENV`, `$_SERVER`, and `putenv()` with decrypted values
 3. **Cache Clearing**: Clears Laravel's internal environment cache
 4. **Transparent Operation**: `env()` calls return decrypted values seamlessly
+
+### Plain-Text Check
+
+**Config Keys**: `check.patterns`, `check.ignore`  
+**Type**: Array of variable name patterns (case-insensitive, `*` as wildcard)
+
+Rules used by the [`configrypt:check`](Artisan-Commands#configryptcheck) command. Variables matching `check.patterns` must hold an encrypted value; variables matching `check.ignore` are never reported. The `--pattern` and `--ignore` options of the command add to these lists.
+
+```php
+'check' => [
+    'patterns' => ['*PASSWORD*', '*SECRET*', '*TOKEN*', '*_KEY', '*_DSN'],
+    'ignore' => ['APP_KEY', 'CONFIGRYPT_KEY', 'CONFIGRYPT_PREVIOUS_KEYS', 'PUSHER_APP_KEY'],
+],
+```
+
+When the published config file has no `check` entry, the defaults shown above are used.
 
 ## Environment Configuration Examples
 

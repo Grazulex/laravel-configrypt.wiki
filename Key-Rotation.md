@@ -696,6 +696,46 @@ $rotated = $old->reEncrypt(env('DB_PASSWORD'), $new);
 
 The classes shown in the other sections of this page (blue-green, rolling, emergency, scheduled rotation) are application-level patterns you can build around this command; they are not part of the package.
 
+## Previous Keys (Zero-Downtime Rotation)
+
+During a rotation, some instances may still read values encrypted with the old key while others already use the new key. To keep every instance working, list the old keys in `CONFIGRYPT_PREVIOUS_KEYS`:
+
+```env
+CONFIGRYPT_KEY=new-key-here
+CONFIGRYPT_PREVIOUS_KEYS=old-key-here,even-older-key-here
+```
+
+- Decryption tries `CONFIGRYPT_KEY` first, then each previous key in the listed order.
+- Encryption always uses `CONFIGRYPT_KEY`. Previous keys never encrypt anything.
+- Separate the keys with commas. Spaces around a key and empty entries are ignored, and so is a key equal to the current key.
+- When no key can decrypt a value, the error from the current key is thrown, or the helpers return the default value.
+- Previous keys apply everywhere the package decrypts: `Configrypt::decrypt()`, `configrypt_env()` / `encrypted_env()`, `ConfigryptEnv`, `configrypt_value()` and `ConfigryptService::reEncrypt()`.
+
+Recommended sequence:
+
+1. Deploy the new key with the old key in `CONFIGRYPT_PREVIOUS_KEYS`. Instances can now read values encrypted with either key.
+2. Run `php artisan configrypt:rotate-keys` to re-encrypt the values with the new key, and roll the new values out.
+3. Once every value has been re-encrypted, remove the old key from `CONFIGRYPT_PREVIOUS_KEYS`.
+
+If you publish the configuration, the `previous_keys` option also accepts an array:
+
+```php
+'previous_keys' => [
+    env('CONFIGRYPT_OLD_KEY'),
+],
+```
+
+In PHP, pass the previous keys as the fourth constructor argument:
+
+```php
+$service = new ConfigryptService($newKey, 'ENC:', 'AES-256-CBC', [$oldKey]);
+
+$service->decrypt($valueEncryptedWithOldKey); // works
+$service->getPreviousKeys();                  // [$oldKey]
+```
+
+> Keep the list short and remove old keys once the rotation is complete: a compromised key stays usable for decryption as long as it is listed.
+
 ## Best Practices
 
 ### 1. Test Rotation Process

@@ -106,16 +106,18 @@ Main service class for encryption and decryption operations.
 
 ```php
 public function __construct(
-    protected string $key,
-    protected string $cipher = 'AES-256-CBC',
-    protected string $prefix = 'ENC:'
+    protected ?string $key,
+    protected string $prefix = 'ENC:',
+    string $cipher = 'AES-256-CBC',
+    array|string|null $previousKeys = null
 )
 ```
 
 **Parameters:**
 - `$key` (string) - Encryption key
-- `$cipher` (string) - Encryption cipher method
 - `$prefix` (string) - Prefix for encrypted values
+- `$cipher` (string) - Encryption cipher method
+- `$previousKeys` (array|string|null) - Keys used only for decryption after a key rotation, as an array or a comma-separated string. See [Key Rotation](Key-Rotation#previous-keys-zero-downtime-rotation).
 
 #### encrypt()
 
@@ -152,8 +154,11 @@ public function decrypt(string $encryptedValue): string
 **Returns:**
 - `string` - Decrypted value
 
+**Behavior:**
+- The current key is tried first, then each previous key in order
+
 **Throws:**
-- `DecryptException` - If decryption fails
+- `DecryptException` - If decryption fails with the current key and every previous key
 
 **Example:**
 ```php
@@ -207,6 +212,23 @@ public function isEncrypted(mixed $value): bool
 $service = app(ConfigryptService::class);
 $service->isEncrypted('ENC:abc123'); // true
 $service->isEncrypted('plain-text'); // false
+```
+
+#### getPreviousKeys()
+
+Get the previous keys accepted for decryption, in the order they are tried. Empty entries, duplicates and the current key are removed.
+
+```php
+public function getPreviousKeys(): array
+```
+
+**Returns:**
+- `array<int, string>` - The previous keys (empty when none are configured)
+
+**Example:**
+```php
+$service = new ConfigryptService($newKey, 'ENC:', 'AES-256-CBC', "{$oldKey},{$olderKey}");
+$service->getPreviousKeys(); // [$oldKey, $olderKey]
 ```
 
 ## EnvironmentDecryptor
@@ -370,6 +392,23 @@ php artisan configrypt:rotate-keys --file=.env.production --old-key="$OLD_KEY" -
 
 See [Artisan Commands](Artisan-Commands#configryptrotate-keys) for details.
 
+### configrypt:check
+
+Detect sensitive values stored in plain text in an environment file. Exits with code `1` when at least one is found, `0` otherwise.
+
+```bash
+php artisan configrypt:check
+php artisan configrypt:check --file=.env.production --pattern="*_DSN" --ignore=PUSHER_APP_KEY
+```
+
+**Options:**
+- `--file=PATH` - Environment file to check (defaults to the application `.env`)
+- `--all` - Report every non-empty plain-text value, not only sensitive ones
+- `--pattern=PATTERN` - Additional sensitive variable name pattern (repeatable)
+- `--ignore=NAME` - Variable name or pattern to skip (repeatable)
+
+See [Artisan Commands](Artisan-Commands#configryptcheck) for details.
+
 ## Configuration
 
 ### Configuration Options
@@ -379,6 +418,7 @@ The package configuration is located in `config/configrypt.php`:
 ```php
 return [
     'key' => env('CONFIGRYPT_KEY', env('APP_KEY')),
+    'previous_keys' => env('CONFIGRYPT_PREVIOUS_KEYS', ''),
     'prefix' => env('CONFIGRYPT_PREFIX', 'ENC:'),
     'cipher' => env('CONFIGRYPT_CIPHER', 'AES-256-CBC'),
     'auto_decrypt' => env('CONFIGRYPT_AUTO_DECRYPT', false),
@@ -390,6 +430,7 @@ return [
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `CONFIGRYPT_KEY` | `APP_KEY` | Encryption key |
+| `CONFIGRYPT_PREVIOUS_KEYS` | _(empty)_ | Comma-separated old keys, used only for decryption |
 | `CONFIGRYPT_PREFIX` | `ENC:` | Encrypted value prefix |
 | `CONFIGRYPT_CIPHER` | `AES-256-CBC` | Encryption cipher |
 | `CONFIGRYPT_AUTO_DECRYPT` | `false` | Enable auto-decryption |
