@@ -409,6 +409,24 @@ php artisan configrypt:check --file=.env.production --pattern="*_DSN" --ignore=P
 
 See [Artisan Commands](Artisan-Commands#configryptcheck) for details.
 
+### configrypt:set
+
+Encrypt a value and write it into an environment file, replacing the variable when it already exists. The file is written atomically.
+
+```bash
+php artisan configrypt:set DB_PASSWORD            # value asked with hidden input
+php artisan configrypt:set DB_PASSWORD "secret" --file=.env.production --force
+```
+
+**Arguments and options:**
+- `key` - Name of the environment variable
+- `value` - Value to encrypt (asked with hidden input when omitted)
+- `--file=PATH` - Environment file to update (defaults to the application `.env`)
+- `--dry-run` - Show the line that would be written without writing anything
+- `--force` - Overwrite an existing variable without confirmation
+
+See [Artisan Commands](Artisan-Commands#configryptset) for details.
+
 ## Configuration
 
 ### Configuration Options

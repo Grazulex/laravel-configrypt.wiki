@@ -6,6 +6,7 @@ Laravel Configrypt provides powerful Artisan commands for encrypting and decrypt
 
 - [`configrypt:encrypt`](#configryptencrypt) - Encrypt values for use in .env files
 - [`configrypt:decrypt`](#configryptdecrypt) - Decrypt encrypted values
+- [`configrypt:set`](#configryptset) - Encrypt a value and write it directly into a `.env` file
 - [`configrypt:rotate-keys`](#configryptrotate-keys) - Re-encrypt the values of a `.env` file with a new key
 - [`configrypt:check`](#configryptcheck) - Detect sensitive values left in plain text in a `.env` file
 
@@ -296,6 +297,69 @@ grep "^.*=ENC:" .env | while IFS='=' read -r key value; do
 done
 ```
 
+## configrypt:set
+
+Encrypt a value and write it directly into an environment file, so it does not have to be copied by hand.
+
+### Syntax
+
+```bash
+php artisan configrypt:set {key} {value?} {--file=} {--dry-run} {--force}
+```
+
+### Parameters
+
+- `key` (required) - The name of the environment variable (letters, digits, underscores and dots, not starting with a digit)
+- `value` (optional) - The plain text value to encrypt. When omitted, it is asked with hidden input, which keeps it out of the shell history
+- `--file` (optional) - The environment file to update. Defaults to the application `.env` file
+- `--dry-run` (optional) - Show the line that would be written without writing anything
+- `--force` (optional) - Overwrite an existing variable without asking for confirmation (required with `--no-interaction` when the variable exists)
+
+The value is encrypted with the configured key, prefix and cipher, like `configrypt:encrypt`.
+
+### How It Works
+
+1. The file must already exist; it is never created.
+2. If the variable is not defined yet, `KEY=ENC:...` is appended at the end of the file.
+3. If the variable is already defined, the command asks for confirmation (unless `--force` is given) and replaces its value. Every assignment of the variable is updated. `export KEY=...`, quoted values (including multi-line quoted values, replaced as a whole) and inline `# comments` are supported; the rest of the file is kept as is, including CRLF line endings.
+4. The file is written atomically: the new content is written to a temporary file in the same directory, which then replaces the environment file in a single rename. A crash can never leave a half-written `.env`. The permissions of the file are kept and, if the path is a symbolic link, the file it points to is updated.
+5. `APP_KEY`, `CONFIGRYPT_KEY` and `CONFIGRYPT_PREVIOUS_KEYS` are refused: they hold the keys themselves and must stay in plain text.
+
+### Basic Usage
+
+```bash
+# Value asked with hidden input
+php artisan configrypt:set DB_PASSWORD
+
+# Value given as argument
+php artisan configrypt:set STRIPE_SECRET "sk_live_1234567890abcdef"
+```
+
+**Output:**
+```
+STRIPE_SECRET added to /var/www/.env.
+Clear the configuration cache (php artisan config:clear) if it is cached.
+```
+
+### Preview With --dry-run
+
+```bash
+php artisan configrypt:set DB_PASSWORD "new-password" --dry-run
+```
+
+**Output:**
+```
+DB_PASSWORD would be updated in /var/www/.env:
+DB_PASSWORD=ENC:eyJpdiI6...
+Dry run: no changes were made.
+```
+
+### Updating Another Environment File
+
+```bash
+php artisan configrypt:set DB_PASSWORD "$DB_PASSWORD" --file=.env.production --force
+```
+
 ## configrypt:rotate-keys
 
 Re-encrypt every encrypted value (`NAME=ENC:...`) of an environment file with a new key.
@@ -581,13 +645,9 @@ echo "Setting up encrypted environment variables..."
 DB_PASSWORD=$(vault kv get -field=password secret/db)
 API_KEY=$(vault kv get -field=api_key secret/stripe)
 
-# Encrypt them
-ENCRYPTED_DB_PASSWORD=$(php artisan configrypt:encrypt "$DB_PASSWORD")
-ENCRYPTED_API_KEY=$(php artisan configrypt:encrypt "$API_KEY")
-
-# Update .env file
-sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=$ENCRYPTED_DB_PASSWORD/" .env
-sed -i "s/^STRIPE_SECRET=.*/STRIPE_SECRET=$ENCRYPTED_API_KEY/" .env
+# Encrypt them and update the .env file
+php artisan configrypt:set DB_PASSWORD "$DB_PASSWORD" --force
+php artisan configrypt:set STRIPE_SECRET "$API_KEY" --force
 
 echo "Environment variables encrypted and updated!"
 ```

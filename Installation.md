@@ -97,7 +97,7 @@ Laravel Configrypt uses Laravel's package auto-discovery feature, so the service
 - **EnvironmentDecryptor**: Environment variable handling service  
 - **Helper functions**: `configrypt_env()` and `encrypted_env()`
 - **Str macro**: `Str::decryptEnv()` for easy migration
-- **Artisan commands**: `configrypt:encrypt`, `configrypt:decrypt`, `configrypt:rotate-keys` and `configrypt:check`
+- **Artisan commands**: `configrypt:encrypt`, `configrypt:decrypt`, `configrypt:set`, `configrypt:rotate-keys` and `configrypt:check`
 - **Auto-decryption**: Optional automatic environment decryption
 
 No manual registration is required for Laravel 12.19+.
